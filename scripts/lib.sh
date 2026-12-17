@@ -127,6 +127,57 @@ yo_list_unusable_sounds() {
   done
 }
 
+# ---------- speech (macOS) ----------
+
+# Prints one installed voice name per line.
+yo_list_voices() {
+  say -v '?' 2>/dev/null | sed -E 's/[[:space:]]+[a-z]{2,3}_[A-Za-z0-9_]+[[:space:]]+#.*$//'
+}
+
+# Splits "<voice> <phrase>" and prints the full voice name, then the phrase, on two lines.
+# Voice names can contain spaces, so the longest installed name that matches wins.
+# macOS may list "Samantha" as "Samantha (English (US))", so the short name also works
+# when only one voice has it. Fails if nothing matches: `say` accepts unknown voices silently.
+yo_split_voice_and_phrase() {
+  yo_list_voices | YO_TEXT="$1" awk '
+    function matches(name) { return index(lower_text, tolower(name) " ") == 1 }
+    BEGIN { text = ENVIRON["YO_TEXT"]; lower_text = tolower(text) " " }
+    {
+      if (length($0) > length(voice) && matches($0)) voice = $0
+      short = $0
+      sub(/ \(.*$/, "", short)
+      if (short != $0 && matches(short) && $0 != short_voice) {
+        short_voice = $0; short_name = short; short_count++
+      }
+    }
+    END {
+      typed = voice
+      if (voice == "" && short_count == 1) { voice = short_voice; typed = short_name }
+      if (voice == "") exit 1
+      phrase = substr(text, length(typed) + 1)
+      sub(/^[ \t]+/, "", phrase)
+      print voice
+      print phrase
+    }'
+}
+
+# Prints installed voices whose name starts with the given word.
+yo_suggest_voices() {
+  yo_list_voices | sort -u | YO_TEXT="$1" awk 'index(tolower($0), tolower(ENVIRON["YO_TEXT"])) == 1'
+}
+
+# Saves a spoken phrase as a user sound. A voice that cannot read the text gives a near-empty clip, which fails.
+yo_save_speech() {
+  local name="$1" voice="$2" phrase="$3" temp_file="$YO_DATA_DIR/.speech.$$.wav"
+  mkdir -p "$YO_USER_SOUNDS" 2>/dev/null || return 1
+  # The phrase goes through stdin so one starting with "-" is not read as an option.
+  if printf '%s' "$phrase" | say -v "$voice" -o "$temp_file" --data-format=LEI16@44100 -f - 2>/dev/null \
+    && afinfo "$temp_file" 2>/dev/null | awk '/estimated duration/ && $3 >= 0.1 { found = 1 } END { exit !found }' \
+    && mv -f "$temp_file" "$YO_USER_SOUNDS/$name.wav" 2>/dev/null; then return 0; fi
+  rm -f "$temp_file"
+  return 1
+}
+
 # ---------- focus detection ----------
 
 # Prints our ancestor PIDs, nearest first. Fails if the chain could not be followed to the top.

@@ -18,6 +18,7 @@ yo-nudge-me commands
   /yo set approval <sound>       sound for "Claude needs your approval"
   /yo set task_complete <sound>  sound for "Claude finished"
   /yo preview <sound>            play a sound now
+  /yo say <name> <voice> <text>  make a spoken sound (macOS)
   /yo test                       real test: switch windows within 5 seconds
   /yo on | off                   unmute / mute
   /yo volume <0-100>             set volume (default 50)
@@ -95,6 +96,41 @@ cmd_preview() {
   echo "Played $name at volume $YO_VOLUME."
 }
 
+cmd_say() {
+  local name="$1" voice_and_phrase voice phrase suggestions
+  [ "$YO_OS" = mac ] || { echo "/yo say only works on macOS."; return 1; }
+  shift
+  if [ -z "$name" ] || [ -z "$*" ]; then
+    echo "Usage: /yo say <name> <voice> <text>"
+    echo "Example: /yo say my-alert Samantha \"Claude needs your approval\""
+    echo "To see your voices, run this in a terminal: say -v '?'"
+    return 1
+  fi
+  if ! yo_valid_name "$name"; then
+    echo "Sound names use letters, digits, - and _ only."; return 1
+  fi
+  if yo_sound_path "$name" >/dev/null; then
+    echo "A sound named '$name' already exists. Pick another name, or delete your file from $YO_DATA/sounds/ first."; return 1
+  fi
+  voice_and_phrase=$(yo_split_voice_and_phrase "$*") || {
+    echo "No single installed voice matches the start of '$*'."
+    suggestions=$(yo_suggest_voices "${1%% *}")
+    [ -n "$suggestions" ] && { echo "Did you mean one of these? Use the full name:"; printf '%s\n' "$suggestions" | sed 's/^/  /'; }
+    echo "To see your voices, run this in a terminal: say -v '?'"
+    return 1
+  }
+  voice=${voice_and_phrase%%$'\n'*}
+  phrase=${voice_and_phrase#"$voice"}
+  phrase=${phrase#$'\n'}
+  [ -n "$phrase" ] || { echo "Add the text for $voice to say."; return 1; }
+  yo_save_speech "$name" "$voice" "$phrase" || {
+    echo "Could not create the sound. $voice may not be able to speak that text, or $YO_DATA/sounds/ is not writable."; return 1
+  }
+  echo "Saved $name: $voice says \"$phrase\""
+  echo "Use it with: /yo set approval $name  or  /yo set task_complete $name"
+  yo_play "$YO_USER_SOUNDS/$name.wav" "$YO_VOLUME" || explain_play_failure
+}
+
 cmd_test() {
   local session_state approval_sound task_complete_sound
   sleep 5
@@ -153,6 +189,7 @@ case "${1:-}" in
   ""|list|status) cmd_list ;;
   set)            cmd_set "${2:-}" "${3:-}" ;;
   preview|play)   cmd_preview "${2:-}" ;;
+  say)            shift; cmd_say "$@" ;;
   test)           cmd_test ;;
   on|unmute)      cmd_mute false ;;
   off|mute)       cmd_mute true ;;

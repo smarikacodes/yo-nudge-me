@@ -27,6 +27,7 @@ Then start a new session. You should hear "Yahoo!" once, which means it's workin
 /yo set approval <sound>       change the "needs approval" sound
 /yo set task_complete <sound>  change the "finished" sound
 /yo preview <sound>            play a sound
+/yo say <name> <voice> <text>  make a spoken sound (macOS only)
 /yo test                       try it: run this, then switch apps within 5 seconds
 /yo on | off                   turn sounds on or off
 /yo volume <0-100>             set the volume (default 50)
@@ -41,6 +42,15 @@ The built-in sounds are `letsgo`, `yahoo`, `pipe` and `powerup`.
 3. Run `/yo set approval ding`.
 
 Short clips (under 2 seconds, 16-bit WAV) work best. File names can only use letters, numbers, `-` and `_`.
+
+### Make a spoken sound (macOS)
+
+```
+/yo say my-alert Samantha "Claude needs your approval"
+/yo set approval my-alert
+```
+
+Run `say -v '?'` in a terminal to see your voices. You can download better ones, such as `Ava (Premium)`, in System Settings → Accessibility → Spoken Content. Siri voices can't be chosen.
 
 ## When it stays quiet
 
