@@ -1,6 +1,6 @@
 # yo-nudge-me
 
-A Claude Code plugin that plays a Mario sound when Claude needs you, but only if you're not already looking.
+A Claude Code and Cursor plugin that plays a Mario sound when the agent needs you, but only if you're not already looking.
 
 I kept giving Claude a task, switching to my browser, and coming back five minutes later to find it had been waiting for my approval the whole time. Now it yells at me instead.
 
@@ -19,6 +19,18 @@ Inside Claude Code, run:
 ```
 
 Then start a new session. You should hear "Yahoo!" once, which means it's working.
+
+## Cursor
+
+The same repo is a Cursor plugin. Cursor has no hook for "waiting on approval", so Mario yells when a turn finishes or errors, and once when a new chat starts. He stays quiet while Cursor is the app in front.
+
+Load this checkout locally, then restart Cursor:
+
+```
+ln -sfn "$(pwd)" ~/.cursor/plugins/local/yo-nudge-me
+```
+
+`/yo` works the same way. Your sounds and settings are stored in `~/.cursor/plugins/data/yo-nudge-me`.
 
 ## Commands
 

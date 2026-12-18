@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 # Shared helpers, sourced by yo-hook.sh and yo.sh.
 
-YO_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-YO_DATA="${CLAUDE_PLUGIN_DATA:-$HOME/.claude/plugins/data/yo-nudge-me-yo-nudge-me}"
+YO_ROOT="${CLAUDE_PLUGIN_ROOT:-${CURSOR_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}}"
+if [ -n "${CLAUDE_PLUGIN_DATA:-}" ]; then
+  YO_DATA=$CLAUDE_PLUGIN_DATA
+elif [ -n "${CURSOR_PLUGIN_DATA:-}" ]; then
+  YO_DATA=$CURSOR_PLUGIN_DATA
+elif [ -n "${CURSOR_PLUGIN_ROOT:-}" ]; then
+  YO_DATA=$HOME/.cursor/plugins/data/yo-nudge-me
+else
+  YO_DATA=$HOME/.claude/plugins/data/yo-nudge-me-yo-nudge-me
+fi
 
 yo_detect_os() {
   case "$(uname -s 2>/dev/null)" in
@@ -160,7 +168,7 @@ yo_has_ui_ancestor() {
         # These servers detach from the terminal app, but a person is still there.
         command_path=$(ps -o comm= -p "$pid" 2>/dev/null)
         # Sessions started with `claude --bg` run from this app bundle, outside any terminal.
-        case "$command_path" in */ClaudeCode.app/*) return 0 ;; esac
+        case "$command_path" in */ClaudeCode.app/*|*/Cursor.app/*) return 0 ;; esac
         case "${command_path##*/}" in
           tmux*|tmate|screen|SCREEN|zellij|dtach|abduco|wezterm-mux-server|iTermServer*|[Ee]macs*) return 0 ;;
         esac
@@ -236,12 +244,25 @@ yo_session_state() {
     2) echo unknown; return ;;
   esac
 
-  local focused_pid
+  local focused_pid focused_path ancestor_pid ancestor_path bundle
   focused_pid=$(yo_focused_pid)
-  if ! [[ "$focused_pid" =~ ^[0-9]+$ ]]; then echo unknown
-  elif yo_ancestor_pids | grep -qx "$focused_pid"; then echo focused
-  else echo unfocused
-  fi
+  if ! [[ "$focused_pid" =~ ^[0-9]+$ ]]; then echo unknown; return; fi
+  if yo_ancestor_pids | grep -qx "$focused_pid"; then echo focused; return; fi
+
+  # Cursor's focused process is the app; this hook runs under a helper in the same bundle.
+  focused_path=$(ps -o comm= -p "$focused_pid" 2>/dev/null)
+  case "$focused_path" in
+    *.app/*)
+      bundle="${focused_path%%.app/*}.app/"
+      for ancestor_pid in $(yo_ancestor_pids); do
+        ancestor_path=$(ps -o comm= -p "$ancestor_pid" 2>/dev/null)
+        case "$ancestor_path" in
+          "$bundle"*) echo focused; return ;;
+        esac
+      done
+      ;;
+  esac
+  echo unfocused
 }
 
 # ---------- playback ----------
