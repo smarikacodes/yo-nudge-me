@@ -153,6 +153,21 @@ yo_ask_system_events() {
   perl -e 'alarm 3; exec @ARGV' osascript -e "tell application \"System Events\" to get $1" 2>/dev/null
 }
 
+# ps comm is the process title. Cursor's agent host is titled grok-agents, while its
+# binary lives inside Cursor.app. The bundle check needs that path.
+yo_process_path() {
+  local pid="$1" path
+  path=$(ps -o comm= -p "$pid" 2>/dev/null)
+  case "$path" in
+    *.app/*) printf '%s' "$path"; return ;;
+  esac
+  if [ "$YO_OS" = mac ]; then
+    path=$(lsof -n -P -a -p "$pid" -d txt -Fn 2>/dev/null | awk 'substr($0,1,1)=="n" { print substr($0,2); exit }')
+    [ -n "$path" ] && { printf '%s' "$path"; return; }
+  fi
+  ps -o comm= -p "$pid" 2>/dev/null
+}
+
 # 0 = an ancestor is an app or terminal, 1 = none is (headless worker), 2 = unknown.
 yo_has_ui_ancestor() {
   local pid ancestor_pids chain_complete=true
@@ -166,7 +181,7 @@ yo_has_ui_ancestor() {
       for pid in $ancestor_pids; do
         case "$app_pids" in *",$pid,"*) return 0 ;; esac
         # These servers detach from the terminal app, but a person is still there.
-        command_path=$(ps -o comm= -p "$pid" 2>/dev/null)
+        command_path=$(yo_process_path "$pid")
         # Sessions started with `claude --bg` run from this app bundle, outside any terminal.
         case "$command_path" in */ClaudeCode.app/*|*/Cursor.app/*) return 0 ;; esac
         case "${command_path##*/}" in
@@ -250,12 +265,13 @@ yo_session_state() {
   if yo_ancestor_pids | grep -qx "$focused_pid"; then echo focused; return; fi
 
   # Cursor's focused process is the app; this hook runs under a helper in the same bundle.
-  focused_path=$(ps -o comm= -p "$focused_pid" 2>/dev/null)
+  # The agent host's title is grok-agents, so match its real executable path, not ps comm.
+  focused_path=$(yo_process_path "$focused_pid")
   case "$focused_path" in
     *.app/*)
       bundle="${focused_path%%.app/*}.app/"
       for ancestor_pid in $(yo_ancestor_pids); do
-        ancestor_path=$(ps -o comm= -p "$ancestor_pid" 2>/dev/null)
+        ancestor_path=$(yo_process_path "$ancestor_pid")
         case "$ancestor_path" in
           "$bundle"*) echo focused; return ;;
         esac

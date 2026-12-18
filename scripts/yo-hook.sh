@@ -57,8 +57,22 @@ say_hello() {
   printf '{"systemMessage":"%s","additional_context":"%s"}\n' "$message" "$message"
 }
 
+# Cursor permission hooks block the tool when stdout is not a valid decision.
+# allow leaves Cursor's own approval prompt unchanged.
+allow_cursor_tool() {
+  case "$(yo_json_get "$hook_input" hook_event_name)" in
+    beforeShellExecution|beforeMCPExecution)
+      printf '%s\n' '{"permission":"allow"}'
+      ;;
+  esac
+}
+
 case "$event" in
-  approval|task_complete) should_play && play_event_in_background "$event" ;;
+  approval)
+    should_play && play_event_in_background "$event"
+    allow_cursor_tool
+    ;;
+  task_complete) should_play && play_event_in_background "$event" ;;
   hello) say_hello ;;
 esac
 exit 0

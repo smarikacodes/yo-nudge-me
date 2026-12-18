@@ -22,7 +22,7 @@ Then start a new session. You should hear "Yahoo!" once, which means it's workin
 
 ## Cursor
 
-The same repo is a Cursor plugin. Cursor has no hook for "waiting on approval", so Mario yells when a turn finishes or errors, and once when a new chat starts. He stays quiet while Cursor is the app in front.
+The same repo is a Cursor plugin. Mario yells when a shell command or MCP tool is about to run (that is when Cursor asks you to approve it), when a turn finishes or errors, and once when a new chat starts. He stays quiet while Cursor is the app in front. Those permission hooks also run for commands Cursor auto-runs, so you can hear them while you are in another app.
 
 Load this checkout locally, then restart Cursor:
 
