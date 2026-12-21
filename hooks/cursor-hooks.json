@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "bash \"${CURSOR_PLUGIN_ROOT}/scripts/yo-hook.sh\" hello",
+        "timeout": 10
+      }
+    ],
+    "stop": [
+      {
+        "command": "bash \"${CURSOR_PLUGIN_ROOT}/scripts/yo-hook.sh\" task_complete",
+        "timeout": 10
+      }
+    ],
+    "beforeShellExecution": [
+      {
+        "command": "bash \"${CURSOR_PLUGIN_ROOT}/scripts/yo-hook.sh\" approval",
+        "timeout": 10
+      }
+    ],
+    "beforeMCPExecution": [
+      {
+        "command": "bash \"${CURSOR_PLUGIN_ROOT}/scripts/yo-hook.sh\" approval",
+        "timeout": 10
+      }
+    ]
+  }
+}

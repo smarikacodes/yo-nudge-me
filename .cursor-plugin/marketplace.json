@@ -1,0 +1,14 @@
+{
+  "name": "yo-nudge-me",
+  "owner": { "name": "smarikacodes" },
+  "metadata": {
+    "description": "Focus-aware sound alerts"
+  },
+  "plugins": [
+    {
+      "name": "yo-nudge-me",
+      "source": ".",
+      "description": "Mario yells when the agent needs you, but only when you're not looking."
+    }
+  ]
+}

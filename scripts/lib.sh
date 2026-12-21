@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 # Shared helpers, sourced by yo-hook.sh and yo.sh.
 
-YO_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-YO_DATA="${CLAUDE_PLUGIN_DATA:-$HOME/.claude/plugins/data/yo-nudge-me-yo-nudge-me}"
+YO_ROOT="${CLAUDE_PLUGIN_ROOT:-${CURSOR_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}}"
+if [ -n "${CLAUDE_PLUGIN_DATA:-}" ]; then
+  YO_DATA=$CLAUDE_PLUGIN_DATA
+elif [ -n "${CURSOR_PLUGIN_DATA:-}" ]; then
+  YO_DATA=$CURSOR_PLUGIN_DATA
+elif [ -n "${CURSOR_PLUGIN_ROOT:-}" ]; then
+  YO_DATA=$HOME/.cursor/plugins/data/yo-nudge-me
+else
+  YO_DATA=$HOME/.claude/plugins/data/yo-nudge-me-yo-nudge-me
+fi
 
 yo_detect_os() {
   case "$(uname -s 2>/dev/null)" in
@@ -145,6 +153,21 @@ yo_ask_system_events() {
   perl -e 'alarm 3; exec @ARGV' osascript -e "tell application \"System Events\" to get $1" 2>/dev/null
 }
 
+# ps comm is the process title. Cursor's agent host is titled grok-agents, while its
+# binary lives inside Cursor.app. The bundle check needs that path.
+yo_process_path() {
+  local pid="$1" path
+  path=$(ps -o comm= -p "$pid" 2>/dev/null)
+  case "$path" in
+    *.app/*) printf '%s' "$path"; return ;;
+  esac
+  if [ "$YO_OS" = mac ]; then
+    path=$(lsof -n -P -a -p "$pid" -d txt -Fn 2>/dev/null | awk 'substr($0,1,1)=="n" { print substr($0,2); exit }')
+    [ -n "$path" ] && { printf '%s' "$path"; return; }
+  fi
+  ps -o comm= -p "$pid" 2>/dev/null
+}
+
 # 0 = an ancestor is an app or terminal, 1 = none is (headless worker), 2 = unknown.
 yo_has_ui_ancestor() {
   local pid ancestor_pids chain_complete=true
@@ -158,9 +181,9 @@ yo_has_ui_ancestor() {
       for pid in $ancestor_pids; do
         case "$app_pids" in *",$pid,"*) return 0 ;; esac
         # These servers detach from the terminal app, but a person is still there.
-        command_path=$(ps -o comm= -p "$pid" 2>/dev/null)
+        command_path=$(yo_process_path "$pid")
         # Sessions started with `claude --bg` run from this app bundle, outside any terminal.
-        case "$command_path" in */ClaudeCode.app/*) return 0 ;; esac
+        case "$command_path" in */ClaudeCode.app/*|*/Cursor.app/*) return 0 ;; esac
         case "${command_path##*/}" in
           tmux*|tmate|screen|SCREEN|zellij|dtach|abduco|wezterm-mux-server|iTermServer*|[Ee]macs*) return 0 ;;
         esac
@@ -236,12 +259,26 @@ yo_session_state() {
     2) echo unknown; return ;;
   esac
 
-  local focused_pid
+  local focused_pid focused_path ancestor_pid ancestor_path bundle
   focused_pid=$(yo_focused_pid)
-  if ! [[ "$focused_pid" =~ ^[0-9]+$ ]]; then echo unknown
-  elif yo_ancestor_pids | grep -qx "$focused_pid"; then echo focused
-  else echo unfocused
-  fi
+  if ! [[ "$focused_pid" =~ ^[0-9]+$ ]]; then echo unknown; return; fi
+  if yo_ancestor_pids | grep -qx "$focused_pid"; then echo focused; return; fi
+
+  # Cursor's focused process is the app; this hook runs under a helper in the same bundle.
+  # The agent host's title is grok-agents, so match its real executable path, not ps comm.
+  focused_path=$(yo_process_path "$focused_pid")
+  case "$focused_path" in
+    *.app/*)
+      bundle="${focused_path%%.app/*}.app/"
+      for ancestor_pid in $(yo_ancestor_pids); do
+        ancestor_path=$(yo_process_path "$ancestor_pid")
+        case "$ancestor_path" in
+          "$bundle"*) echo focused; return ;;
+        esac
+      done
+      ;;
+  esac
+  echo unfocused
 }
 
 # ---------- playback ----------

@@ -41,6 +41,12 @@ try {
         if ($currentName -eq 'explorer.exe') { $foundUserSession = $true; break }
         if ($currentPid -eq [int]$foregroundPid) { Write-Output 'focused'; exit 0 }
 
+        # The hook runs under a helper; the window you are looking at is Cursor.exe.
+        if ($currentName -eq 'Cursor.exe') {
+            $foundUserSession = $true
+            if ($currentName -eq $foregroundName) { Write-Output 'focused'; exit 0 }
+        }
+
         # Only a shell above Claude counts; the ones below it belong to this hook.
         if ($foundClaude -and $shellNames -contains $currentName) { $foundUserSession = $true }
         if ($claudeNames -contains $currentName) { $foundClaude = $true }
